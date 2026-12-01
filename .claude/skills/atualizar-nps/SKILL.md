@@ -46,6 +46,14 @@ não tiver o contexto na conversa.
      sobrando do modelo anterior), a campanha nova ainda está sendo montada. Não
      publique: restaure o `index.html` (`git checkout -- index.html`) e pergunte ao
      Victor se é pra subir assim mesmo. Ele decidiu segurar até preencher.
+     A linha única que sobra é de propósito: o Victor deixa 1 linha do modelo
+     anterior na aba (período ainda do mês velho) só pra não perder a formatação
+     antes de montar o gabarito novo. Em 01/12/2026 ele avisou "encerramos a
+     campanha de Novembro" junto do pedido de atualizar e mandou publicar o mês
+     novo mesmo assim (commit `3e29d0a`). Regra prática: se ele disser que a
+     campanha anterior foi encerrada, publique a virada; se só pedir "atualize"
+     e o número despencar, pergunte antes. O resultado final do mês velho vai
+     pro "Histórico de aplicação" do Excel, não fica mais no painel.
 
 3. **Revisar e commitar**: rode `git diff --stat index.html` para confirmar que só
    umas poucas linhas de dados mudaram. Se aparecer QUALQUER linha fora das 3
