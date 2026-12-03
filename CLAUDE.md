@@ -206,11 +206,11 @@ Três abas relacionadas:
   Aplicação pra um CSV em `data/` e confira contagem e valor total contra o print.
   O "Exportar HTML" gera um arquivo único e autocontido (identidade PWR, KPIs, projetos,
   Por Gerente, Tipo de Aplicação, rodapé) pra mandar por e-mail/WhatsApp; é só leitura,
-  não alimenta o `build-campanha.mjs`. O layout é uma "folha" única de 1400 px (proporção
-  A4 paisagem): projetos em 3 blocos lado a lado (Aleatório / Término / Cancelamento),
-  resumos embaixo, e um script embutido ajusta o zoom à janela (cabe inteira na tela se a
-  letra ficar >= 80%; senão ajusta à largura e rola). Na impressão sai numa A4 paisagem
-  só. A 1ª versão (tabela única esticada, 03/12/2026) ficou grande demais pro Victor.
+  não alimenta o `build-campanha.mjs`. Layout (decidido com o Victor em 03/12/2026):
+  cabeçalho, 3 indicadores, UMA tabela de projetos (com a coluna Aplicação) e embaixo Por
+  Gerente + Tipo de Aplicação lado a lado. A tabela é compacta (`table.proj`: letra 10 px,
+  linha ~18 px) e o conteúdo fica centralizado em 1240 px. Não voltar pra "folha" com 3
+  blocos por tipo e zoom automático: foi tentada (commit `84b1a25`) e o Victor achou pior.
   Feito assim pra Dezembro/2026 (03/12/2026): 42 projetos, 36 clientes, R$ 362.882,87
   — a lista do print tinha 43 e o Victor mandou tirar a RJ Distribuidora. Se o sorteio
   for regenerado depois, a campanha oficial já gravada não muda (é congelada).

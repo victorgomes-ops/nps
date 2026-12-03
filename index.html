@@ -1595,45 +1595,34 @@ function exportarCampanhaAtualXlsx(){
  XLSX.writeFile(wb, caNomeArquivo('xlsx'));
 }
 
-// HTML: um arquivo único e autocontido (sem depender do site) com a identidade PWR.
-// Layout de "folha" única: projetos agrupados por tipo lado a lado, resumos embaixo, e
-// ajuste automático ao tamanho da janela (cabe numa tela; no papel sai em A4 paisagem).
+// HTML: um arquivo único e autocontido (sem depender do site) com a identidade PWR,
+// pra mandar por e-mail/WhatsApp ou abrir/imprimir direto no navegador.
 function exportarCampanhaAtualHtml(){
  if(!campanhaAtualData){ alert('Nenhuma campanha validada ainda.'); return; }
  const esc = s => (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const norm = s => (s||'').toString().normalize('NFD').replace(/[̀-ͯ]/g,'').trim().toUpperCase();
- const aleatorio = campanhaAtualData.aleatorio, termino = campanhaAtualData.termino, cancelamento = campanhaAtualData.cancelamento || [];
  const linhas = caLinhasOrdenadas();
- const chaveCli = r => norm(r.nomeFantasia);
+ const aleatorio = campanhaAtualData.aleatorio, termino = campanhaAtualData.termino, cancelamento = campanhaAtualData.cancelamento || [];
+ const chaveCli = r => (r.nomeFantasia||'').trim().toUpperCase();
  const contagem = {};
  linhas.forEach(r => { contagem[chaveCli(r)] = (contagem[chaveCli(r)]||0) + 1; });
  const cliTipo = lista => new Set(lista.map(chaveCli)).size;
- const somaValor = lista => lista.reduce((s,r)=>s+(r.parcela||0), 0);
  const clientes = new Set(linhas.map(chaveCli)).size;
+ const valor = linhas.reduce((s,r)=>s+(r.parcela||0), 0);
  const hoje = new Date().toLocaleDateString('pt-BR');
  const validada = new Date(campanhaAtualData.validadoEm).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
  const logo = (document.querySelector('header .logo') || {}).innerHTML || '<b>PWR GESTÃO</b>';
 
- // Um bloco por tipo de aplicação (só os que têm projeto), A-Z por cliente
- const tipos = [
-  {titulo:'NPS Aleatório', cls:'ba', lista:aleatorio},
-  {titulo:'NPS Término', cls:'bt', lista:termino},
-  {titulo:'Cancelamento', cls:'bc', lista:cancelamento},
- ].filter(b => b.lista.length);
- const blocosQtd = tipos.length || 1;
- const blocos = tipos.map(b => {
-  const ordenada = [...b.lista].sort((x,y)=>x.nomeFantasia.localeCompare(y.nomeFantasia,'pt-BR'));
-  const corpo = ordenada.map(r => {
-   const sub = r.nomeProjeto && norm(r.nomeProjeto) !== norm(r.nomeFantasia) ? `<small>${esc(r.nomeProjeto)}</small>` : '';
-   return `<tr><td class="l cli${contagem[chaveCli(r)]>1 ? ' dup' : ''}"><b>${esc(r.nomeFantasia)||'—'}</b>${sub}</td><td class="l">${esc(r.gerente)||'—'}</td><td class="l">${esc(r.scrumMaster)||'—'}</td><td class="r">${esc(fmtMoedaSrt(r.parcela))}</td></tr>`;
-  }).join('');
-  return `<section class="bloco ${b.cls}">
-   <div class="bh"><b>${b.titulo}</b><span>${b.lista.length} projeto${b.lista.length>1?'s':''} · ${cliTipo(b.lista)} cliente${cliTipo(b.lista)>1?'s':''} · ${esc(fmtMoedaSrt(somaValor(b.lista)))}</span></div>
-   <table><thead><tr><th class="l">Cliente / Projeto</th><th class="l">Gerente</th><th class="l">Scrum</th><th class="r">Parcela</th></tr></thead><tbody>${corpo}</tbody></table>
-  </section>`;
- }).join('');
+ const tagCls = a => a==='NPS Aleatório' ? 'ta' : a==='NPS Término' ? 'tt' : 'tc';
+ const corpo = linhas.map(r => `<tr>
+   <td class="l${contagem[chaveCli(r)]>1 ? ' dup' : ''}" style="font-weight:700;color:#05244F">${esc(r.nomeFantasia)||'—'}</td>
+   <td class="l">${esc(r.nomeProjeto)||'—'}</td>
+   <td class="l">${esc(r.gerente)||'—'}</td>
+   <td class="l">${esc(r.scrumMaster)||'—'}</td>
+   <td class="r">${esc(fmtMoedaSrt(r.parcela))}</td>
+   <td><span class="tag ${tagCls(r.aplicacao)}">${esc(r.aplicacao)}</span></td>
+  </tr>`).join('');
 
- // Por Gerente: mesma ordem da tela agora (respeita o clique de ordenar), em duas metades lado a lado
+ // Por Gerente: mesma ordem que está na tela agora (respeita o clique de ordenar)
  const gSorted = [...caGerenteLista].sort((a,b)=>{
   let av = a[caGerenteSortCol], bv = b[caGerenteSortCol];
   if(typeof av === 'string'){ av = av.toLowerCase(); bv = (bv||'').toString().toLowerCase(); }
@@ -1641,9 +1630,9 @@ function exportarCampanhaAtualHtml(){
   if(av > bv) return caGerenteSortDir==='asc' ? 1 : -1;
   return a.g.localeCompare(b.g,'pt-BR');
  });
- const tabGer = arr => `<table><thead><tr><th class="l">Gerente</th><th>Aleat.</th><th>Térm.</th><th>Canc.</th><th>Total</th></tr></thead><tbody>${arr.map(r => `<tr${r.total===0 ? ' class="zero"' : ''}><td class="l"><b>${esc(r.g)}</b> <span class="cargo">${r.isSenior ? 'Senior' : 'Sócio'}</span></td><td>${r.aleatorio}</td><td>${r.termino}</td><td>${r.cancelamento}</td><td><b>${r.total}</b></td></tr>`).join('')}</tbody></table>`;
- const meio = Math.ceil(gSorted.length/2);
- const gerentes = tabGer(gSorted.slice(0, meio)) + tabGer(gSorted.slice(meio));
+ const gerentes = gSorted.map(r => `<tr${r.total===0 ? ' class="zero"' : ''}>
+   <td class="l" style="font-weight:600;color:#05244F">${esc(r.g)} <span class="cargo">${r.isSenior ? 'Senior' : 'Sócio'}</span></td>
+   <td>${r.aleatorio}</td><td>${r.termino}</td><td>${r.cancelamento}</td><td style="font-weight:800">${r.total}</td></tr>`).join('');
 
  const html = `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
@@ -1651,100 +1640,86 @@ function exportarCampanhaAtualHtml(){
 <title>Campanha NPS ${esc(campanhaAtualData.campanha)} — PWR Gestão</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
-html{background:#E9EDF4;}
-body{font-family:'Montserrat','Segoe UI',Arial,sans-serif;color:#273A76;line-height:1.3;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-.page{width:1400px;margin:0 auto;background:#fff;zoom:var(--z,1);box-shadow:0 2px 18px rgba(5,36,79,.18);}
-header{background:#05244F;color:#fff;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:4px solid #FF5B00;}
-header .logo{display:flex;align-items:center;gap:10px;}
-header .doc{text-align:right;font-size:14px;font-weight:700;}
-header .doc em{display:block;font-style:normal;font-size:10.5px;opacity:.7;font-weight:400;margin-top:1px;}
-.kpis{display:flex;gap:12px;padding:14px 24px 0;}
-.kpi{flex:1;border:1px solid #E5E9F0;border-left:4px solid #FF5B00;border-radius:8px;padding:7px 14px;display:flex;align-items:baseline;gap:10px;}
-.kpi .n{font-size:22px;font-weight:800;color:#05244F;letter-spacing:-.5px;}
-.kpi .l{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
-.blocos{display:grid;grid-template-columns:repeat(${blocosQtd},1fr);gap:14px;padding:14px 24px 0;align-items:start;}
-.bloco{border:1px solid #E5E9F0;border-radius:8px;overflow:hidden;}
-.bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 10px;color:#fff;font-size:11px;}
-.bh b{font-size:12px;font-weight:800;}
-.bh span{font-size:9.5px;opacity:.9;}
-.ba .bh{background:#FF5B00;}
-.bt .bh{background:#3C58B4;}
-.bc .bh{background:#05244F;}
-table{border-collapse:collapse;width:100%;font-size:10px;}
-th{background:#F1F4FA;color:#05244F;font-size:8.5px;text-transform:uppercase;letter-spacing:.3px;padding:4px 6px;text-align:center;white-space:nowrap;}
-td{padding:3px 6px;border-top:1px solid #EDF0F6;text-align:center;vertical-align:middle;}
+body{font-family:'Montserrat','Segoe UI',Arial,sans-serif;background:#fff;color:#273A76;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+header{background:#05244F;color:#fff;padding:22px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:4px solid #FF5B00;}
+header .logo{display:flex;align-items:center;gap:12px;}
+header .doc{text-align:right;font-size:15px;font-weight:600;}
+header .doc em{display:block;font-style:normal;font-size:12px;opacity:.7;font-weight:400;margin-top:2px;}
+main{max-width:1240px;margin:0 auto;padding:24px 32px 12px;}
+h2{font-size:17px;font-weight:800;color:#05244F;margin:26px 0 10px;display:flex;align-items:center;gap:10px;}
+h2:before{content:"";width:5px;height:18px;background:#FF5B00;border-radius:3px;}
+.kpis{display:flex;gap:14px;flex-wrap:wrap;}
+.kpi{flex:1 1 180px;border:1px solid #E5E9F0;border-top:4px solid #FF5B00;border-radius:12px;padding:14px 18px;}
+.kpi .n{font-size:28px;font-weight:800;color:#05244F;letter-spacing:-1px;}
+.kpi .l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#273A76;}
+table{border-collapse:collapse;width:100%;font-size:12px;}
+th{background:#05244F;color:#fff;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;padding:9px 12px;text-align:center;white-space:nowrap;}
+td{padding:7px 12px;border-bottom:1px solid #E5E9F0;text-align:center;}
 th.l,td.l{text-align:left;}
 th.r,td.r{text-align:right;white-space:nowrap;}
-td.cli b{display:block;color:#05244F;font-weight:700;}
-td.cli small{display:block;font-size:8.5px;color:#6B7280;line-height:1.2;}
-td.dup{background:#FFF4EC;}
+tbody tr:nth-child(even){background:#F7F9FC;}
+td.dup{background:#FFF4EC !important;}
+table.proj{font-size:10px;}
+table.proj th{font-size:8.5px;padding:5px 8px;}
+table.proj th,table.proj td{line-height:1.25;}
+table.proj td{padding:2px 8px;}
+table.proj .tag{font-size:9px;padding:1px 8px;}
 tr.zero td{background:#FFF4EC;}
-.base{display:flex;gap:16px;padding:14px 24px 0;align-items:flex-start;}
-.base h3{font-size:12px;font-weight:800;color:#05244F;margin-bottom:6px;display:flex;align-items:center;gap:7px;}
-.base h3:before{content:"";width:4px;height:13px;background:#FF5B00;border-radius:2px;}
-.ger{flex:1 1 auto;}
-.duas{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
-.duas table,.tipo table{border:1px solid #E5E9F0;}
-.duas th,.tipo th{background:#05244F;color:#fff;}
-.tipo{flex:0 0 290px;}
-.tipo tfoot td,.totger{font-weight:800;color:#05244F;}
-.tipo tfoot td{border-top:2px solid #05244F;}
-.totger{font-size:10px;margin-top:6px;}
-.cargo{font-size:8px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.3px;}
-.nota{font-size:9px;color:#6B7280;margin-top:5px;}
-footer{margin-top:14px;background:#05244F;color:#fff;padding:9px 24px;font-size:10px;display:flex;justify-content:space-between;gap:8px;border-top:3px solid #FF5B00;}
-@page{size:A4 landscape;margin:5mm;}
-@media print{html,body{background:#fff;}.page{zoom:var(--zp,.7) !important;box-shadow:none;}}
+tfoot td{font-weight:800;color:#05244F;border-top:2px solid #05244F;}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap;}
+.ta{background:rgba(255,91,0,.14);color:#FF5B00;}
+.tt{background:rgba(60,88,180,.14);color:#3C58B4;}
+.tc{background:#05244F;color:#fff;}
+.cargo{font-size:9px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.3px;}
+.side{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;}
+.side>div{flex:1 1 360px;}
+.nota{font-size:11px;color:#6B7280;margin-top:6px;}
+footer{margin-top:28px;background:#05244F;color:#fff;padding:14px 32px;font-size:11.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:4px solid #FF5B00;}
+@media print{header,footer{-webkit-print-color-adjust:exact;print-color-adjust:exact;}tr{page-break-inside:avoid;}}
 </style></head><body>
-<div class="page" id="page">
 <header>
  <div class="logo">${logo}</div>
  <div class="doc">Campanha NPS — ${esc(campanhaAtualData.campanha)}<em>Gerado em ${hoje} · sorteio validado em ${esc(validada)}</em></div>
 </header>
-<div class="kpis">
- <div class="kpi"><span class="n">${clientes}</span><span class="l">Clientes</span></div>
- <div class="kpi"><span class="n">${linhas.length}</span><span class="l">Projetos</span></div>
- <div class="kpi"><span class="n">${esc(fmtMoedaSrt(somaValor(linhas)))}</span><span class="l">Valor Total</span></div>
-</div>
-<div class="blocos">${blocos}</div>
-<div class="base">
- <div class="ger">
-  <h3>Por Gerente</h3>
-  <div class="duas">${gerentes}</div>
-  <div class="totger">Total Geral — Aleat. ${aleatorio.length} · Térm. ${termino.length} · Canc. ${cancelamento.length} · Total ${linhas.length}</div>
-  <div class="nota">Só Sócio e Senior · conta Gerente ou Scrum do projeto · cada cliente conta uma vez por tipo. Cliente em laranja claro = mais de um projeto na campanha.</div>
+<main>
+ <div class="kpis">
+  <div class="kpi"><div class="n">${clientes}</div><div class="l">Clientes</div></div>
+  <div class="kpi"><div class="n">${linhas.length}</div><div class="l">Projetos</div></div>
+  <div class="kpi"><div class="n">${esc(fmtMoedaSrt(valor))}</div><div class="l">Valor Total</div></div>
  </div>
- <div class="tipo">
-  <h3>Tipo de Aplicação — Visão Cliente</h3>
-  <table>
-   <thead><tr><th class="l">Aplicação</th><th class="r">Total</th></tr></thead>
-   <tbody>
-    <tr><td class="l">NPS Aleatório</td><td class="r">${cliTipo(aleatorio)}</td></tr>
-    <tr><td class="l">NPS Término</td><td class="r">${cliTipo(termino)}</td></tr>
-    <tr><td class="l">Cancelamento</td><td class="r">${cliTipo(cancelamento)}</td></tr>
-   </tbody>
-   <tfoot><tr><td class="l">Total Geral</td><td class="r">${cliTipo(aleatorio)+cliTipo(termino)+cliTipo(cancelamento)}</td></tr></tfoot>
-  </table>
+
+ <h2>Projetos da campanha</h2>
+ <table class="proj">
+  <thead><tr><th class="l">Nome Fantasia</th><th class="l">Nome Projeto</th><th class="l">Gerente de Projeto</th><th class="l">Scrum Master</th><th class="r">Parcela</th><th>Aplicação</th></tr></thead>
+  <tbody>${corpo}</tbody>
+ </table>
+ <div class="nota">Cliente destacado em laranja claro = mais de um projeto na campanha.</div>
+
+ <div class="side">
+  <div>
+   <h2>Por Gerente</h2>
+   <table>
+    <thead><tr><th class="l">Gerente</th><th>Aleat.</th><th>Térm.</th><th>Canc.</th><th>Total</th></tr></thead>
+    <tbody>${gerentes}</tbody>
+    <tfoot><tr><td class="l">Total Geral</td><td>${aleatorio.length}</td><td>${termino.length}</td><td>${cancelamento.length}</td><td>${linhas.length}</td></tr></tfoot>
+   </table>
+   <div class="nota">Só Sócio e Senior · conta Gerente ou Scrum do projeto · cada cliente conta uma vez por tipo.</div>
+  </div>
+  <div>
+   <h2>Tipo de Aplicação — Visão Cliente</h2>
+   <table>
+    <thead><tr><th class="l">Aplicação</th><th class="r">Total</th></tr></thead>
+    <tbody>
+     <tr><td class="l">NPS Aleatório</td><td class="r">${cliTipo(aleatorio)}</td></tr>
+     <tr><td class="l">NPS Término</td><td class="r">${cliTipo(termino)}</td></tr>
+     <tr><td class="l">Cancelamento</td><td class="r">${cliTipo(cancelamento)}</td></tr>
+    </tbody>
+    <tfoot><tr><td class="l">Total Geral</td><td class="r">${cliTipo(aleatorio)+cliTipo(termino)+cliTipo(cancelamento)}</td></tr></tfoot>
+   </table>
+  </div>
  </div>
-</div>
+</main>
 <footer><div>pwrgestao.com | WhatsApp: (85) 9693-8483 | CNPJ: 32.254.106/0001-08</div><div>PWR Gestão — Nunca Parar</div></footer>
-</div>
-<script>
-// Ajusta a folha à janela: cabe inteira na tela quando a letra continua legível (zoom >= 80%);
-// em tela menor, ajusta só à largura e rola na vertical.
-(function(){
- var p = document.getElementById('page'), W = 1400;
- function ajusta(){
-  p.style.setProperty('--z', 1); // mede a altura real com zoom 1
-  var h = p.offsetHeight, largura = innerWidth / W, z = Math.min(largura, innerHeight / h);
-  if (z < 0.8) z = largura;
-  p.style.setProperty('--z', Math.min(1.5, z));
-  // Impressão: zoom pra folha caber inteira numa A4 paisagem (área útil ~1118 x 756 px)
-  p.style.setProperty('--zp', Math.min(1118 / W, 756 / h));
- }
- addEventListener('resize', ajusta); ajusta();
-})();
-<\/script>
 </body></html>`;
 
  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
