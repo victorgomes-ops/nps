@@ -204,9 +204,13 @@ Três abas relacionadas:
   que casa cada linha com o `currentSorteio` e grava `currentCampanhaAtual` no HTML
   (sem o aviso de "prévia"). Se vier só o print, transcreva Nome Fantasia / Nome Projeto /
   Aplicação pra um CSV em `data/` e confira contagem e valor total contra o print.
-  O "Exportar HTML" gera um arquivo único e autocontido (identidade PWR, KPIs, tabela,
+  O "Exportar HTML" gera um arquivo único e autocontido (identidade PWR, KPIs, projetos,
   Por Gerente, Tipo de Aplicação, rodapé) pra mandar por e-mail/WhatsApp; é só leitura,
-  não alimenta o `build-campanha.mjs`.
+  não alimenta o `build-campanha.mjs`. O layout é uma "folha" única de 1400 px (proporção
+  A4 paisagem): projetos em 3 blocos lado a lado (Aleatório / Término / Cancelamento),
+  resumos embaixo, e um script embutido ajusta o zoom à janela (cabe inteira na tela se a
+  letra ficar >= 80%; senão ajusta à largura e rola). Na impressão sai numa A4 paisagem
+  só. A 1ª versão (tabela única esticada, 03/12/2026) ficou grande demais pro Victor.
   Feito assim pra Dezembro/2026 (03/12/2026): 42 projetos, 36 clientes, R$ 362.882,87
   — a lista do print tinha 43 e o Victor mandou tirar a RJ Distribuidora. Se o sorteio
   for regenerado depois, a campanha oficial já gravada não muda (é congelada).
