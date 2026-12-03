@@ -840,7 +840,8 @@ table.gtable.catable-ap th:first-child,table.gtable.catable-ap td:first-child{te
     <div id="caSub" class="secsub" style="margin:2px 0 0"></div>
    </div>
    <button class="actbtn shot" onclick="shot('campanhaAtual',this)">📷 Copiar print</button>
-   <button class="srtbtn ghost" onclick="exportarCampanhaAtualCsv()">⬇ Exportar CSV</button>
+   <button class="srtbtn ghost" onclick="exportarCampanhaAtualXlsx()">⬇ Exportar XLSX</button>
+   <button class="srtbtn ghost" onclick="exportarCampanhaAtualHtml()">⬇ Exportar HTML</button>
   </div>
 
   <div id="shot_campanhaAtual">
@@ -1562,13 +1563,166 @@ function renderCampanhaAtual(){
  document.getElementById('caContent').style.display = 'block';
 }
 
-function exportarCampanhaAtualCsv(){
+// Lista da campanha na mesma ordem da tabela da tela (Aleatório, Término, Cancelamento; A-Z dentro de cada tipo)
+function caLinhasOrdenadas(){
+ const ordemApl = a => a === 'NPS Aleatório' ? 0 : a === 'NPS Término' ? 1 : 2;
+ return [...campanhaAtualData.aleatorio, ...campanhaAtualData.termino, ...(campanhaAtualData.cancelamento||[])].sort((a,b)=>
+  a.aplicacao !== b.aplicacao ? ordemApl(a.aplicacao) - ordemApl(b.aplicacao) : a.nomeFantasia.localeCompare(b.nomeFantasia,'pt-BR')
+ );
+}
+
+function caNomeArquivo(ext){
+ return `campanha-atual-${(campanhaAtualData.campanha||'').replace('/','-')}.${ext}`;
+}
+
+// XLSX: a primeira aba tem as mesmas colunas do antigo CSV (o build-campanha.mjs lê esta aba).
+// Parcela vai como número com formato R$, pra somar e filtrar direto no Excel.
+function exportarCampanhaAtualXlsx(){
  if(!campanhaAtualData){ alert('Nenhuma campanha validada ainda.'); return; }
- const linhas = [['Nome Fantasia','Nome Projeto','Gerente de Projeto','Scrum Master','Parcela','Aplicação']];
- [...campanhaAtualData.aleatorio, ...campanhaAtualData.termino, ...(campanhaAtualData.cancelamento||[])].forEach(r=>{
-  linhas.push([r.nomeFantasia, r.nomeProjeto, r.gerente||'', r.scrumMaster||'', (r.parcela||0).toFixed(2).replace('.',','), r.aplicacao]);
+ const linhas = caLinhasOrdenadas();
+ const aoa = [['Nome Fantasia','Nome Projeto','Gerente de Projeto','Scrum Master','Parcela','Aplicação']];
+ linhas.forEach(r => aoa.push([r.nomeFantasia, r.nomeProjeto, r.gerente||'', r.scrumMaster||'', Number(r.parcela)||0, r.aplicacao]));
+ const ws = XLSX.utils.aoa_to_sheet(aoa);
+ for(let i = 1; i < aoa.length; i++){
+  const c = ws[XLSX.utils.encode_cell({r:i, c:4})];
+  if(c) c.z = '"R$" #,##0.00';
+ }
+ const larg = col => Math.min(48, Math.max(...aoa.map(l => (l[col]??'').toString().length)) + 2);
+ ws['!cols'] = [0,1,2,3,4,5].map(c => ({wch: c === 4 ? 14 : larg(c)}));
+ ws['!autofilter'] = {ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:aoa.length-1, c:5}})};
+ const wb = XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb, ws, 'Campanha');
+ XLSX.writeFile(wb, caNomeArquivo('xlsx'));
+}
+
+// HTML: um arquivo único e autocontido (sem depender do site) com a identidade PWR,
+// pra mandar por e-mail/WhatsApp ou abrir/imprimir direto no navegador.
+function exportarCampanhaAtualHtml(){
+ if(!campanhaAtualData){ alert('Nenhuma campanha validada ainda.'); return; }
+ const esc = s => (s ?? '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const linhas = caLinhasOrdenadas();
+ const aleatorio = campanhaAtualData.aleatorio, termino = campanhaAtualData.termino, cancelamento = campanhaAtualData.cancelamento || [];
+ const chaveCli = r => (r.nomeFantasia||'').trim().toUpperCase();
+ const contagem = {};
+ linhas.forEach(r => { contagem[chaveCli(r)] = (contagem[chaveCli(r)]||0) + 1; });
+ const cliTipo = lista => new Set(lista.map(chaveCli)).size;
+ const clientes = new Set(linhas.map(chaveCli)).size;
+ const valor = linhas.reduce((s,r)=>s+(r.parcela||0), 0);
+ const hoje = new Date().toLocaleDateString('pt-BR');
+ const validada = new Date(campanhaAtualData.validadoEm).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+ const logo = (document.querySelector('header .logo') || {}).innerHTML || '<b>PWR GESTÃO</b>';
+
+ const tagCls = a => a==='NPS Aleatório' ? 'ta' : a==='NPS Término' ? 'tt' : 'tc';
+ const corpo = linhas.map(r => `<tr>
+   <td class="l${contagem[chaveCli(r)]>1 ? ' dup' : ''}" style="font-weight:700;color:#05244F">${esc(r.nomeFantasia)||'—'}</td>
+   <td class="l">${esc(r.nomeProjeto)||'—'}</td>
+   <td class="l">${esc(r.gerente)||'—'}</td>
+   <td class="l">${esc(r.scrumMaster)||'—'}</td>
+   <td class="r">${esc(fmtMoedaSrt(r.parcela))}</td>
+   <td><span class="tag ${tagCls(r.aplicacao)}">${esc(r.aplicacao)}</span></td>
+  </tr>`).join('');
+
+ // Por Gerente: mesma ordem que está na tela agora (respeita o clique de ordenar)
+ const gSorted = [...caGerenteLista].sort((a,b)=>{
+  let av = a[caGerenteSortCol], bv = b[caGerenteSortCol];
+  if(typeof av === 'string'){ av = av.toLowerCase(); bv = (bv||'').toString().toLowerCase(); }
+  if(av < bv) return caGerenteSortDir==='asc' ? -1 : 1;
+  if(av > bv) return caGerenteSortDir==='asc' ? 1 : -1;
+  return a.g.localeCompare(b.g,'pt-BR');
  });
- baixarCsv(`campanha-atual-${(campanhaAtualData.campanha||'').replace('/','-')}.csv`, linhas);
+ const gerentes = gSorted.map(r => `<tr${r.total===0 ? ' class="zero"' : ''}>
+   <td class="l" style="font-weight:600;color:#05244F">${esc(r.g)} <span class="cargo">${r.isSenior ? 'Senior' : 'Sócio'}</span></td>
+   <td>${r.aleatorio}</td><td>${r.termino}</td><td>${r.cancelamento}</td><td style="font-weight:800">${r.total}</td></tr>`).join('');
+
+ const html = `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campanha NPS ${esc(campanhaAtualData.campanha)} — PWR Gestão</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Montserrat','Segoe UI',Arial,sans-serif;background:#fff;color:#273A76;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+header{background:#05244F;color:#fff;padding:22px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:4px solid #FF5B00;}
+header .logo{display:flex;align-items:center;gap:12px;}
+header .doc{text-align:right;font-size:15px;font-weight:600;}
+header .doc em{display:block;font-style:normal;font-size:12px;opacity:.7;font-weight:400;margin-top:2px;}
+main{padding:28px 32px 12px;}
+h2{font-size:17px;font-weight:800;color:#05244F;margin:26px 0 10px;display:flex;align-items:center;gap:10px;}
+h2:before{content:"";width:5px;height:18px;background:#FF5B00;border-radius:3px;}
+.kpis{display:flex;gap:14px;flex-wrap:wrap;}
+.kpi{flex:1 1 180px;border:1px solid #E5E9F0;border-top:4px solid #FF5B00;border-radius:12px;padding:14px 18px;}
+.kpi .n{font-size:28px;font-weight:800;color:#05244F;letter-spacing:-1px;}
+.kpi .l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#273A76;}
+table{border-collapse:collapse;width:100%;font-size:12px;}
+th{background:#05244F;color:#fff;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;padding:9px 12px;text-align:center;white-space:nowrap;}
+td{padding:7px 12px;border-bottom:1px solid #E5E9F0;text-align:center;}
+th.l,td.l{text-align:left;}
+th.r,td.r{text-align:right;white-space:nowrap;}
+tbody tr:nth-child(even){background:#F7F9FC;}
+td.dup{background:#FFF4EC !important;}
+tr.zero td{background:#FFF4EC;}
+tfoot td{font-weight:800;color:#05244F;border-top:2px solid #05244F;}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap;}
+.ta{background:rgba(255,91,0,.14);color:#FF5B00;}
+.tt{background:rgba(60,88,180,.14);color:#3C58B4;}
+.tc{background:#05244F;color:#fff;}
+.cargo{font-size:9px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:.3px;}
+.side{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;}
+.side>div{flex:1 1 360px;}
+.nota{font-size:11px;color:#6B7280;margin-top:6px;}
+footer{margin-top:28px;background:#05244F;color:#fff;padding:14px 32px;font-size:11.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:4px solid #FF5B00;}
+@media print{header,footer{-webkit-print-color-adjust:exact;print-color-adjust:exact;}tr{page-break-inside:avoid;}}
+</style></head><body>
+<header>
+ <div class="logo">${logo}</div>
+ <div class="doc">Campanha NPS — ${esc(campanhaAtualData.campanha)}<em>Gerado em ${hoje} · sorteio validado em ${esc(validada)}</em></div>
+</header>
+<main>
+ <div class="kpis">
+  <div class="kpi"><div class="n">${clientes}</div><div class="l">Clientes</div></div>
+  <div class="kpi"><div class="n">${linhas.length}</div><div class="l">Projetos</div></div>
+  <div class="kpi"><div class="n">${esc(fmtMoedaSrt(valor))}</div><div class="l">Valor Total</div></div>
+ </div>
+
+ <h2>Projetos da campanha</h2>
+ <table>
+  <thead><tr><th class="l">Nome Fantasia</th><th class="l">Nome Projeto</th><th class="l">Gerente de Projeto</th><th class="l">Scrum Master</th><th class="r">Parcela</th><th>Aplicação</th></tr></thead>
+  <tbody>${corpo}</tbody>
+ </table>
+ <div class="nota">Cliente destacado em laranja claro = mais de um projeto na campanha.</div>
+
+ <div class="side">
+  <div>
+   <h2>Por Gerente</h2>
+   <table>
+    <thead><tr><th class="l">Gerente</th><th>Aleat.</th><th>Térm.</th><th>Canc.</th><th>Total</th></tr></thead>
+    <tbody>${gerentes}</tbody>
+    <tfoot><tr><td class="l">Total Geral</td><td>${aleatorio.length}</td><td>${termino.length}</td><td>${cancelamento.length}</td><td>${linhas.length}</td></tr></tfoot>
+   </table>
+   <div class="nota">Só Sócio e Senior · conta Gerente ou Scrum do projeto · cada cliente conta uma vez por tipo.</div>
+  </div>
+  <div>
+   <h2>Tipo de Aplicação — Visão Cliente</h2>
+   <table>
+    <thead><tr><th class="l">Aplicação</th><th class="r">Total</th></tr></thead>
+    <tbody>
+     <tr><td class="l">NPS Aleatório</td><td class="r">${cliTipo(aleatorio)}</td></tr>
+     <tr><td class="l">NPS Término</td><td class="r">${cliTipo(termino)}</td></tr>
+     <tr><td class="l">Cancelamento</td><td class="r">${cliTipo(cancelamento)}</td></tr>
+    </tbody>
+    <tfoot><tr><td class="l">Total Geral</td><td class="r">${cliTipo(aleatorio)+cliTipo(termino)+cliTipo(cancelamento)}</td></tr></tfoot>
+   </table>
+  </div>
+ </div>
+</main>
+<footer><div>pwrgestao.com | WhatsApp: (85) 9693-8483 | CNPJ: 32.254.106/0001-08</div><div>PWR Gestão — Nunca Parar</div></footer>
+</body></html>`;
+
+ const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+ const url = URL.createObjectURL(blob);
+ const a = document.createElement('a');
+ a.href = url; a.download = caNomeArquivo('html');
+ document.body.appendChild(a); a.click(); a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url), 2000);
 }
 
 // ---- Exportação CSV (sorteio e histórico) ----

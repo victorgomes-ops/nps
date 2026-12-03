@@ -4,8 +4,9 @@
 //
 // A aba Campanha Atual do site é só uma prévia: o "Validar sorteio" guarda a seleção
 // na memória do navegador e ela some ao recarregar. Quando o Victor fecha a lista,
-// ele manda o CSV exportado do próprio app (botão "Exportar CSV": colunas
-// Nome Fantasia;Nome Projeto;...;Aplicação) ou um print, e este script casa cada
+// ele manda o XLSX exportado do próprio app (botão "Exportar XLSX": 1ª aba com as colunas
+// Nome Fantasia, Nome Projeto, ..., Aplicação; um CSV com as mesmas colunas também serve)
+// ou um print, e este script casa cada
 // linha com o registro do `currentSorteio` (de onde vêm gerente, scrum e parcela) e
 // escreve a linha `let currentCampanhaAtual = {...}`.
 //
@@ -17,14 +18,15 @@
 // não é pesquisado duas vezes nem soma o valor em dobro) e o script avisa.
 //
 // Uso:
-//   node scripts/build-campanha.mjs <lista.csv> [<outra-lista.csv> ...] [index.html] [--validado-em=AAAA-MM-DDTHH:mm]
+//   node scripts/build-campanha.mjs <lista.xlsx|csv> [<outra-lista.xlsx|csv> ...] [index.html] [--validado-em=AAAA-MM-DDTHH:mm]
 //
-// As listas precisam ter as colunas "Nome Projeto" e "Aplicação" ("NPS Aleatório",
+// As listas (XLSX: lê só a primeira aba) precisam ter as colunas "Nome Projeto" e "Aplicação" ("NPS Aleatório",
 // "NPS Término" ou "Cancelamento"); "Nome Fantasia" é opcional e só desempata projetos
 // com o mesmo nome. Separador ';' ou ','. A hora de --validado-em é a local (Fortaleza).
 // Falha (sem gravar nada) se alguma linha de sorteio não achar o projeto no sorteio atual.
 
 import fs from 'node:fs';
+import XLSX from 'xlsx';
 
 function normaliza(s) {
   return (s || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -55,6 +57,19 @@ function parseCsv(texto) {
   return linhas;
 }
 
+// Lê a primeira aba de um XLSX como matriz de texto (mesmo formato que o parseCsv devolve).
+// Parcela numérica vira "11876.08", que o parseParcela entende.
+function leXlsx(caminho) {
+  const wb = XLSX.readFile(caminho);
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const linhas = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false });
+  return linhas.map((l) => l.map((c) => (c === null || c === undefined ? '' : c.toString())));
+}
+
+function leLista(caminho) {
+  return /\.xlsx?$/i.test(caminho) ? leXlsx(caminho) : parseCsv(fs.readFileSync(caminho, 'utf8'));
+}
+
 // "R$ 11.876,08" / "11876,08" / "11876.08" -> 11876.08
 function parseParcela(txt) {
   let s = (txt || '').toString().replace(/[R$\s]/g, '');
@@ -76,10 +91,10 @@ function main() {
   const args = process.argv.slice(2);
   const opcoes = args.filter((a) => a.startsWith('--'));
   const posicionais = args.filter((a) => !a.startsWith('--'));
-  const listas = posicionais.filter((a) => /\.csv$/i.test(a));
+  const listas = posicionais.filter((a) => /\.(csv|xlsx?)$/i.test(a));
   const indexPath = posicionais.find((a) => /\.html?$/i.test(a)) || 'index.html';
   if (!listas.length) {
-    console.error('Uso: node scripts/build-campanha.mjs <lista.csv> [<outra-lista.csv> ...] [index.html] [--validado-em=AAAA-MM-DDTHH:mm]');
+    console.error('Uso: node scripts/build-campanha.mjs <lista.xlsx|csv> [<outra-lista.xlsx|csv> ...] [index.html] [--validado-em=AAAA-MM-DDTHH:mm]');
     process.exit(1);
   }
   const validadoOpt = (opcoes.find((o) => o.startsWith('--validado-em=')) || '').split('=')[1];
@@ -95,7 +110,7 @@ function main() {
   // Junta as linhas de todas as listas (cada uma com o seu cabeçalho)
   const itens = [];
   for (const listaPath of listas) {
-    const linhas = parseCsv(fs.readFileSync(listaPath, 'utf8'));
+    const linhas = leLista(listaPath);
     const cab = linhas[0].map((c) => normaliza(c));
     const col = (nome) => cab.indexOf(nome);
     if (col('NOME PROJETO') === -1 || col('APLICACAO') === -1) throw new Error(`${listaPath}: precisa das colunas "Nome Projeto" e "Aplicação"`);

@@ -195,12 +195,18 @@ Três abas relacionadas:
 - **Campanha Atual**: relatório gerencial (tabela + pivôs por Gerente/Aplicação +
   totais) gerado pelo "Validar sorteio". A validação em si **só existe no navegador
   de quem validou** (memória da aba: some ao recarregar, e eu não enxergo o navegador
-  dele). Pra ficar oficial pra todo mundo, o Victor manda o CSV do botão "Exportar CSV"
-  (cai em `Downloads\campanha-atual-<Mês>-<Ano>.csv`) ou um print da lista, e eu rodo
-  `node scripts/build-campanha.mjs <lista.csv> index.html --validado-em=AAAA-MM-DDTHH:mm`,
+  dele). Pra ficar oficial pra todo mundo, o Victor manda o XLSX do botão "Exportar XLSX"
+  (cai em `Downloads\campanha-atual-<Mês>-<Ano>.xlsx`; desde 03/12/2026 a aba tem
+  "Exportar XLSX" e "Exportar HTML" no lugar do CSV, só nela — Sorteio e Histórico
+  continuam exportando CSV) ou um print da lista, e eu rodo
+  `node scripts/build-campanha.mjs <lista.xlsx> index.html --validado-em=AAAA-MM-DDTHH:mm`
+  (lê a 1ª aba do XLSX; CSV com as mesmas colunas também continua valendo),
   que casa cada linha com o `currentSorteio` e grava `currentCampanhaAtual` no HTML
   (sem o aviso de "prévia"). Se vier só o print, transcreva Nome Fantasia / Nome Projeto /
   Aplicação pra um CSV em `data/` e confira contagem e valor total contra o print.
+  O "Exportar HTML" gera um arquivo único e autocontido (identidade PWR, KPIs, tabela,
+  Por Gerente, Tipo de Aplicação, rodapé) pra mandar por e-mail/WhatsApp; é só leitura,
+  não alimenta o `build-campanha.mjs`.
   Feito assim pra Dezembro/2026 (03/12/2026): 42 projetos, 36 clientes, R$ 362.882,87
   — a lista do print tinha 43 e o Victor mandou tirar a RJ Distribuidora. Se o sorteio
   for regenerado depois, a campanha oficial já gravada não muda (é congelada).
