@@ -193,8 +193,17 @@ Três abas relacionadas:
   100% manual via checkbox — nada pré-marcado. Botão "Validar sorteio" gera a aba
   Campanha Atual.
 - **Campanha Atual**: relatório gerencial (tabela + pivôs por Gerente/Aplicação +
-  totais) gerado pelo "Validar sorteio" — **só existe no navegador da sessão atual**,
-  não é gravado em lugar nenhum ainda.
+  totais) gerado pelo "Validar sorteio". A validação em si **só existe no navegador
+  de quem validou** (memória da aba: some ao recarregar, e eu não enxergo o navegador
+  dele). Pra ficar oficial pra todo mundo, o Victor manda o CSV do botão "Exportar CSV"
+  (cai em `Downloads\campanha-atual-<Mês>-<Ano>.csv`) ou um print da lista, e eu rodo
+  `node scripts/build-campanha.mjs <lista.csv> index.html --validado-em=AAAA-MM-DDTHH:mm`,
+  que casa cada linha com o `currentSorteio` e grava `currentCampanhaAtual` no HTML
+  (sem o aviso de "prévia"). Se vier só o print, transcreva Nome Fantasia / Nome Projeto /
+  Aplicação pra um CSV em `data/` e confira contagem e valor total contra o print.
+  Feito assim pra Dezembro/2026 (03/12/2026): 42 projetos, 36 clientes, R$ 362.882,87
+  — a lista do print tinha 43 e o Victor mandou tirar a RJ Distribuidora. Se o sorteio
+  for regenerado depois, a campanha oficial já gravada não muda (é congelada).
 - **Histórico de Aplicação**: mostra as ~1364 linhas da aba real do Excel, com
   filtros e checagem de divergência Nota×Classificação (regra: 0-6 Detrator, 7-8
   Neutro, 9-10 Promotor).
