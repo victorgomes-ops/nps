@@ -204,6 +204,21 @@ Três abas relacionadas:
   Feito assim pra Dezembro/2026 (03/12/2026): 42 projetos, 36 clientes, R$ 362.882,87
   — a lista do print tinha 43 e o Victor mandou tirar a RJ Distribuidora. Se o sorteio
   for regenerado depois, a campanha oficial já gravada não muda (é congelada).
+  **Aplicação "Cancelamento" (03/12/2026):** na campanha de Dezembro o Victor incluiu
+  também clientes que cancelaram em 2026 e não responderam NPS no ano (cruzamento do
+  "Controle de Cancelamento de Projetos.xlsx" — pasta `1 - Atualização Periódica` — com
+  o Histórico de Aplicação). Esses projetos já estão inativos, então não vêm do sorteio:
+  ele manda a lista pronta (Nome Fantasia; Nome Projeto; Gerente; Scrum; Parcela;
+  Aplicação = "Cancelamento") e o `build-campanha.mjs` aceita várias listas
+  (`<sorteio.csv> <cancelamento.csv> index.html`), gravando-as em
+  `currentCampanhaAtual.cancelamento`. Se o cliente já estiver na campanha como
+  Aleatório/Término (aconteceu com Arte Produções, Serra Tubos e Telhas Marian), a
+  linha de Cancelamento é pulada pra não pesquisar duas vezes nem somar o valor em
+  dobro. Dezembro/2026: 22 Aleatório + 20 Término + 19 Cancelamento = 61 projetos, 55
+  clientes, R$ 488.760,04. As listas ficam em `data/campanha-dezembro-2026.csv` e
+  `data/cancelamento-dezembro-2026.csv` (pasta ignorada pelo git). O Victor ficou de
+  incluir os cancelados na planilha do Drive depois; o Histórico de Aplicação do site
+  só os mostra quando ele fizer isso (próxima atualização via `build-sorteio.mjs`).
 - **Histórico de Aplicação**: mostra as ~1364 linhas da aba real do Excel, com
   filtros e checagem de divergência Nota×Classificação (regra: 0-6 Detrator, 7-8
   Neutro, 9-10 Promotor).
