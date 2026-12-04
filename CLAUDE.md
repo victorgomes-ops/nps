@@ -208,9 +208,12 @@ Três abas relacionadas:
   Por Gerente, Tipo de Aplicação, rodapé) pra mandar por e-mail/WhatsApp; é só leitura,
   não alimenta o `build-campanha.mjs`. Layout (decidido com o Victor em 03/12/2026):
   cabeçalho, 3 indicadores, UMA tabela de projetos (com a coluna Aplicação) e embaixo Por
-  Gerente + Tipo de Aplicação lado a lado. A tabela é compacta (`table.proj`: letra 10 px,
-  linha ~18 px) e o conteúdo fica centralizado em 1240 px. Não voltar pra "folha" com 3
-  blocos por tipo e zoom automático: foi tentada (commit `84b1a25`) e o Victor achou pior.
+  Gerente + Tipo de Aplicação lado a lado. A tabela é compacta (`table.proj`: letra 12 px,
+  linha ~22 px) e as colunas se ajustam ao conteúdo (`width:auto` + `nowrap`); o `main`
+  usa `width:max-content`, então a página tem só a largura da tabela (~960 px) e fica
+  centralizada. O Victor pediu o ajuste de coluna e "um pouquinho" mais de fonte em
+  04/12/2026. Não voltar pra "folha" com 3 blocos por tipo e zoom automático: foi
+  tentada (commit `84b1a25`) e o Victor achou pior.
   Feito assim pra Dezembro/2026 (03/12/2026): 42 projetos, 36 clientes, R$ 362.882,87
   — a lista do print tinha 43 e o Victor mandou tirar a RJ Distribuidora. Se o sorteio
   for regenerado depois, a campanha oficial já gravada não muda (é congelada).
