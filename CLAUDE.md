@@ -286,8 +286,12 @@ o ID, copiar e recriar geram ID novo. Pra confirmar, compare `createdTime`,
 `search_files`. Sinal de alerta: uma base que "nunca muda" por semanas. O mesmo vale
 pro Contratos.xlsx, que já foi recriado mais de uma vez, e pro Usuarios.xlsx (recriado
 em 26/out/2026: o ID antigo passou a dar "Requested entity was not found" e o novo
-foi achado com `search_files` na pasta Bases SPWR). Em qualquer dos 4 arquivos, erro
-"entity not found" = ID velho; procurar o vivo em vez de reaproveitar cópia local.
+foi achado com `search_files` na pasta Bases SPWR; recriado de novo em 09/dez/2026: o
+ID antigo continuou respondendo, mas com `trashed: true` no `get_file_metadata`, e o
+espelho do Drive Desktop já trazia o arquivo novo). Em qualquer dos 4 arquivos, erro
+"entity not found" ou `trashed: true` = ID velho; procurar o vivo em vez de reaproveitar
+cópia local. Por isso, a cada atualização, olhe o `trashed` dos metadados e não só o
+`modifiedTime`.
 
 ## Credenciais
 
